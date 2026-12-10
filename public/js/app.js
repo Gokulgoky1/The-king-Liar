@@ -11,13 +11,19 @@ const $ = (id) => document.getElementById(id);
 const screens = ['home','lobby','role','discussion','result'];
 let supabase, user, roomId, roomCode, me, room, players=[], mySecret, policePrompts=[];
 let channel, refreshBusy=false, timerInterval, heartbeatInterval, pollInterval, lastRefresh=0;
+let authReady=false, realtimeReady=false, reconnectTimer=null;
 
 function toast(message){
   const el=$('toast'); el.textContent=message; el.classList.add('show');
   setTimeout(()=>el.classList.remove('show'),2800);
 }
 function show(name){ screens.forEach(s=>$(`${s}-screen`).classList.toggle('active',s===name)); }
-function setConnection(text){ $('connection-label').textContent=text; }
+function setConnection(text){
+  const label=$('connection-label');
+  label.textContent=text;
+  label.dataset.state=text.toLowerCase().replace(/\s+/g,'-');
+  if(label.parentElement) label.parentElement.dataset.state=label.dataset.state;
+}
 function escapeHtml(value){ return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function saveRoom(){ if(roomId&&roomCode) localStorage.setItem(STORAGE_KEY,JSON.stringify({roomId,roomCode,name:me?.display_name||''})); }
 function clearSavedRoom(){ localStorage.removeItem(STORAGE_KEY); }
@@ -47,8 +53,17 @@ async function init(){
       auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}
     });
     await ensureAuth();
-    supabase.auth.onAuthStateChange((_event,session)=>{ if(session?.user) user=session.user; });
-    setConnection('Connected');
+    authReady=true;
+    supabase.auth.onAuthStateChange((_event,session)=>{
+      if(session?.user){ user=session.user; authReady=true; }
+      else { user=null; authReady=false; realtimeReady=false; setConnection('Disconnected'); }
+    });
+    setConnection('Signed in');
+    window.addEventListener('offline',()=>{realtimeReady=false;setConnection('Disconnected');});
+    window.addEventListener('online',()=>{
+      if(!authReady){setConnection('Reconnecting');return;}
+      if(roomId) subscribe(); else setConnection('Signed in');
+    });
     $('create-form').addEventListener('submit',createRoom);
     $('join-form').addEventListener('submit',joinRoom);
     $('start-game').addEventListener('click',startRound);
@@ -57,14 +72,15 @@ async function init(){
     $('reveal-role').addEventListener('click',revealRole);
     $('hide-role').addEventListener('click',hideRole);
     $('continue-to-game').addEventListener('click',()=>show('discussion'));
-    $('ready-button').addEventListener('click',toggleReady);\n    $('next-ready-button').addEventListener('click',toggleReady);
+    $('ready-button').addEventListener('click',toggleReady);
+    $('next-ready-button').addEventListener('click',toggleReady);
     $('next-round').addEventListener('click',startRound);
     $('back-home').addEventListener('click',()=>{cleanup();clearSavedRoom();show('home');});
     // Do not call leave on unload: closing a tab must permit heartbeat-based reconnection.
     document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&roomId){sendHeartbeat().catch(()=>{});loadRoom();} });
     window.addEventListener('online',()=>{if(roomId){sendHeartbeat().catch(()=>{});loadRoom();}});
     await restoreRoom();
-  }catch(e){ setConnection('Offline'); toast(e.message||'Could not connect.'); }
+  }catch(e){ authReady=false; realtimeReady=false; setConnection('Disconnected'); console.error('Supabase initialisation/authentication failed:',e); toast(`Supabase connection failed: ${e.message||'Check your network and configuration.'}`); }
 }
 async function createRoom(e){
   e.preventDefault();
@@ -144,13 +160,26 @@ async function loadRoom(){
   finally{refreshBusy=false;}
 }
 function subscribe(){
+  if(!supabase||!roomId||!authReady)return;
+  realtimeReady=false;
+  setConnection(navigator.onLine?'Connecting':'Disconnected');
   if(channel)supabase.removeChannel(channel);
   channel=supabase.channel(`room-${roomId}`)
     .on('postgres_changes',{event:'*',schema:'public',table:'rooms',filter:`id=eq.${roomId}`},()=>loadRoom())
     .on('postgres_changes',{event:'*',schema:'public',table:'players',filter:`room_id=eq.${roomId}`},()=>loadRoom())
     .on('postgres_changes',{event:'*',schema:'public',table:'round_results',filter:`room_id=eq.${roomId}`},()=>loadRoom())
     .on('postgres_changes',{event:'*',schema:'public',table:'private_room_prompts',filter:`room_id=eq.${roomId}`},()=>loadRoom())
-    .subscribe(status=>{ if(status==='SUBSCRIBED'){setConnection('Live');loadRoom();} else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){setConnection('Reconnecting');} });
+    .subscribe(status=>{
+      console.info('Supabase Realtime status:',status);
+      if(status==='SUBSCRIBED'){
+        realtimeReady=true; setConnection('Connected'); loadRoom();
+        if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
+      }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+        realtimeReady=false; setConnection(navigator.onLine?'Reconnecting':'Disconnected');
+        if(reconnectTimer)clearTimeout(reconnectTimer);
+        reconnectTimer=setTimeout(()=>{if(roomId&&navigator.onLine)subscribe();},5000);
+      }else if(status==='JOINING'){setConnection('Connecting');}
+    });
 }
 function startBackgroundTasks(){
   clearInterval(heartbeatInterval);clearInterval(pollInterval);
@@ -284,6 +313,8 @@ async function leaveRoom(){
 }
 function cleanup(){
   if(channel)supabase.removeChannel(channel);channel=null;
+  realtimeReady=false; if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=null;
+  if(authReady)setConnection('Signed in');
   clearInterval(timerInterval);clearInterval(heartbeatInterval);clearInterval(pollInterval);
   roomId=null;roomCode=null;room=null;players=[];mySecret=null;policePrompts=[];
 }
