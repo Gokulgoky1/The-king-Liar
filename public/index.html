@@ -56,10 +56,12 @@
           <div class="room-code-line"><strong id="display-room-code">------</strong><button id="copy-code" class="icon-button" title="Copy room code">▣</button></div>
           <p class="muted small">Your friends can join from their own phones.</p>
           <div class="player-count"><span>PLAYERS IN ROOM</span><strong id="player-count">0 / 4</strong></div>
+          <div class="ready-summary"><strong id="ready-count">0/4 PLAYERS READY</strong><span id="ready-note">All four players must be ready before the host can start.</span></div>
           <div class="player-slots" id="player-slots"></div>
-          <div id="host-note" class="host-note">You are the host. Start when all four players have joined.</div>
+          <button id="ready-button" class="btn btn-secondary" disabled>Ready</button>
+          <p id="host-note" class="host-note">Waiting for players to join and get ready.</p>
           <button id="start-game" class="btn btn-primary" disabled>Start the game <span>→</span></button>
-          <p class="tiny muted center">The host can start when all four slots are filled.</p>
+          <p class="tiny muted center">The host can start only when all four connected players are Ready.</p>
         </div>
         <aside class="panel rules-panel"><div class="panel-icon gold">✦</div><h3>How this round works</h3><ul><li>Everyone receives a secret role and a private clue.</li><li>Discuss the incident openly for four minutes.</li><li>Police gets three suggested interrogation questions.</li><li>Police selects one player as the Kallan.</li><li>All roles are revealed and points are awarded.</li></ul><div class="rule-note">Tip: You can discuss in person or use a separate voice call. This version does not include built-in voice chat.</div></aside>
       </div>
@@ -85,7 +87,7 @@
         <div class="panel incident-panel"><span class="muted-label">CASE FILE</span><h2 id="scenario-title">The Missing Necklace</h2><p id="scenario-description"></p><div class="clue-box"><span class="muted-label">YOUR PRIVATE CLUE</span><p id="my-clue">Your clue appears here.</p></div></div>
         <div class="panel players-panel"><div class="panel-title-row"><h3>Players</h3><span class="live-tag"><i></i> LIVE ROOM</span></div><div id="discussion-players" class="discussion-players"></div></div>
       </div>
-      <div class="panel questions-panel"><div class="panel-title-row"><div><span class="muted-label">POLICE TOOLKIT</span><h3>Interrogation prompts</h3></div><span class="question-count" id="question-count">3 prompts</span></div><p class="muted small">Police can use these questions aloud. Everyone can hear the answers.</p><div id="question-list" class="question-list"></div></div>
+      <div class="panel questions-panel hidden" id="questions-panel"><div class="panel-title-row"><div><span class="muted-label">POLICE TOOLKIT</span><h3>Interrogation prompts</h3></div><span class="question-count" id="question-count">3 prompts</span></div><p class="muted small">Police can use these questions aloud. Everyone can hear the answers.</p><div id="question-list" class="question-list"></div></div>
       <div class="panel accusation-panel" id="accusation-panel"><div><span class="muted-label">FINAL DECISION</span><h3>Who is the Kallan?</h3><p class="muted small" id="accusation-help">Only the Police can submit the final accusation after the timer ends.</p></div><div id="accusation-controls"></div></div>
     </section>
 
@@ -94,7 +96,12 @@
       <div class="result-banner panel" id="result-banner"></div>
       <div class="panel results-panel"><div class="panel-title-row"><h2>Role reveal</h2><span class="muted-label">THIS ROUND</span></div><div id="role-results"></div></div>
       <div class="panel results-panel"><div class="panel-title-row"><h2>Leaderboard</h2><span class="muted-label">TOTAL POINTS</span></div><div id="leaderboard"></div></div>
-      <button id="next-round" class="btn btn-primary next-button">Play another round <span>→</span></button>
+      <div class="panel results-panel next-ready-panel">
+        <h3>Ready for the next round?</h3>
+        <p id="next-round-note" class="muted small">0/4 players ready for the next round.</p>
+        <button id="next-ready-button" class="btn btn-secondary">Ready for next round</button>
+      </div>
+      <button id="next-round" class="btn btn-primary next-button" disabled>Play another round <span>→</span></button>
       <button id="back-home" class="text-button">Return to home</button>
     </section>
 

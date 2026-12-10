@@ -1,88 +1,71 @@
-# Raja Kallan — Supabase multiplayer starter
+# Raja Kallan — Supabase multiplayer game
 
-A four-player, phone-friendly online version of Raja–Kallan–Police–Mantri. This package uses Supabase Anonymous Auth, Postgres, Row Level Security, Realtime, and one Edge Function. The frontend is static HTML/CSS/JavaScript and can be hosted on GitHub Pages.
+Four-player Raja–Kallan–Police–Mantri game. The frontend is static HTML/CSS/JavaScript and is published through GitHub Pages. Supabase provides anonymous authentication, Postgres, RLS, Realtime and the `game-api` Edge Function.
 
-> **Status:** This is an implementation starter, not a deployed or live-tested service. You must configure your Supabase project and deploy the SQL/function before players can connect. Never put a Supabase `service_role`/secret key in frontend code or share it in chat.
+## Current integration notes
 
-## Game rules currently implemented
+This frontend has been updated to integrate with the Supabase `game-api` version 5 changes described by the project owner:
 
-- Four players join a six-character room code.
-- The host starts each round when all four seats are filled.
-- Each player receives one private role and clue. The four roles are Raja, Mantri, Police and Kallan.
-- Players discuss the case for four minutes. The Police sees three suggested prompts.
-- After four minutes, only Police can accuse one other player.
-- Roles are revealed and points are added to the cumulative leaderboard: Raja 1000, Mantri 800, Police 500 if correct (otherwise 0), Kallan 0 if caught (500 if not caught).
-- Three sample cases rotate by round. Discussion/voice is outside the app; no voice chat is included.
+- Independent Supabase anonymous sessions are persisted in browser storage.
+- The last room code and room ID are retained so the same authenticated user can attempt to resume the room.
+- Reopening the page calls the `join` action to reconnect the existing authenticated player.
+- The frontend sends heartbeats every 15 seconds. It does not call `leave` just because a tab is closed.
+- Lobby readiness is shown per player. The host's Start button is enabled only when four players are present, connected and Ready. The backend remains authoritative.
+- After a completed round, players can mark themselves Ready for the next round.
+- Police prompts are loaded from `public.private_room_prompts` only when the current player's own private role is `Police`.
+- The Police Toolkit and accusation interface are hidden from non-Police players.
+- Room, player, result and protected-prompt changes are subscribed to through Supabase Realtime, with a polling fallback.
 
-## 1. Configure Supabase
+**Important backend compatibility warning:** The `supabase/functions/game-api/index.ts` file in this original repository is the older starter implementation. The Supabase Dashboard agent deployed version 5 directly and changed the database schema/RPCs. Do **not** deploy the old function file from this ZIP over the active version 5 function. Keep the deployed Supabase version 5 function active unless you obtain and replace this source file with the matching version 5 source.
 
-1. Open your Supabase project: `https://supabase.com/dashboard/project/iahiwwoptpjnhjnqtzgk`.
-2. Confirm **Authentication → Sign In / Providers → Anonymous Sign-ins** is enabled (your screenshot showed it enabled).
-3. In **Project Settings → API**, copy the **Project URL** and **Publishable key**. Do not use a secret/service-role key in the browser.
-4. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, and run it. This creates tables, RLS policies and Realtime publication entries.
-5. Check **Database → Publications → supabase_realtime** and confirm `rooms`, `players`, and `round_results` are included if the SQL editor reports a publication issue.
+The existing `supabase/schema.sql` is also the original starter schema, not a migration for the current version 5 database. Do not rerun it against the live project as a replacement for the current schema.
 
-## 2. Frontend connection (already filled in)
+## Project settings
 
-The supplied `public/js/app.js` is preconfigured with the project URL and publishable key provided by the project owner. No additional frontend key editing is required. The publishable key is intended for browser use; RLS is the security boundary.
+- Supabase project URL: `https://iahiwwoptpjnhjnqtzgk.supabase.co`
+- Supabase project ref: `iahiwwoptpjnhjnqtzgk`
+- Frontend publishable key is configured in `public/js/app.js`. It is intended for browser use.
+- Never place a Supabase secret or service-role key in frontend code or commit it to GitHub.
 
-## 3. Deploy the Edge Function
+## Publish the frontend
 
-Install Node.js (LTS) and the Supabase CLI. Then, from this project folder:
+1. Extract this ZIP.
+2. Open the GitHub repository `Gokulgoky1/The-king-Liar`.
+3. Replace the repository's files with the contents of this project (keep the `.github/workflows/pages.yml` workflow).
+4. Commit the changes to the `main` branch.
+5. GitHub Actions should publish the `public/` folder to GitHub Pages.
+6. Open `https://gokulgoky1.github.io/The-king-Liar/` and test with four independent authenticated browser sessions.
 
-```bash
-npm install -g supabase
-supabase login
-supabase link --project-ref iahiwwoptpjnhjnqtzgk
-```
+## Frontend/backend contract expected by this build
 
-Set the server-side secrets. The service role key is available under **Project Settings → API** (label may vary between legacy service_role and secret key). Use it only as a function secret:
+The frontend expects the active version 5 Edge Function to support:
+- `create`, `join`, `start`, `accuse`, `leave`
+- `ready` with `{ ready: boolean }`
+- `heartbeat`
+- `disconnect` (available for explicit disconnect handling; this frontend relies on heartbeat expiry for an unannounced tab close)
 
-```bash
-supabase secrets set SUPABASE_URL=https://iahiwwoptpjnhjnqtzgk.supabase.co
-supabase secrets set SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
-supabase secrets set SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_SECRET
-```
+It expects these database fields/tables from the version 5 migration:
+- `players.ready`
+- `players.last_seen_at`
+- `private_room_prompts(room_id, round_number, prompts)`
 
-Deploy the function:
+The `private_room_prompts` table must remain protected by the Police-only RLS policy and must be included in `supabase_realtime`. The frontend never queries this table for non-Police users. Backend authorization remains mandatory; hiding UI elements is not a security boundary.
 
-```bash
-supabase functions deploy game-api --no-verify-jwt
-```
+## Test checklist
 
-The function verifies the caller's access token itself, then uses its server-side key for controlled writes. Do not commit secrets to GitHub.
+- Use four separate browser profiles or devices. Each should have a different Supabase anonymous user ID.
+- Create a room and join the other three players.
+- Verify all four players appear and live updates arrive.
+- Verify each player can toggle Ready/Not Ready.
+- Verify the host cannot start until all four players are connected and Ready.
+- Verify the backend rejects a direct start request if any player is not Ready.
+- Verify only Police receives the three prompts and accusation controls.
+- Verify non-Police users cannot SELECT rows from `private_room_prompts`.
+- Refresh a player browser and verify the same anonymous identity and room membership are restored.
+- Close a tab without clearing browser storage, wait for heartbeat expiry if needed, reopen it and verify reconnection.
+- Complete an accusation and confirm all screens update and scores are consistent.
+- Verify all players can mark Ready for the next round and the host can start only when all four are Ready.
 
-## 4. Run locally or publish
+## Important limitations
 
-For a quick local static preview, use any static web server from the `public` folder, for example:
-
-```bash
-cd public
-python -m http.server 8080
-```
-
-Open `http://localhost:8080`. For public play, publish the contents of `public/` using GitHub Pages:
-
-1. Create a GitHub repository and upload the contents of this project to the `main` branch.
-2. In repository **Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**. The included `.github/workflows/pages.yml` publishes the `public/` folder automatically on each push to `main`.
-3. Open the published URL on four separate phones and test a complete round.
-
-## 5. Test checklist
-
-- Create a room on phone 1; join from phones 2–4.
-- Confirm the lobby shows four players on every device.
-- Start from the host device. Each phone should only see its own role/clue.
-- Confirm the timer is synchronized from the shared `started_at` timestamp.
-- Confirm non-Police cannot submit an accusation and Police cannot accuse before 4 minutes.
-- Accuse a player and verify role reveal and cumulative scores.
-- Start another round and verify a new role assignment and case.
-- Refresh one phone and verify its anonymous session reconnects.
-
-## Security notes and known limitations
-
-- RLS prevents a player from selecting another player's private role/clue. Public room/player/results reads are restricted to room members.
-- All game mutations go through the Edge Function. No direct client write policies are created.
-- Anonymous sign-in is frictionless and can be abused. Configure CAPTCHA/rate limiting in Supabase Auth before sharing the public URL widely.
-- Anonymous identity is tied to that browser's stored session. Clearing browser storage or changing browsers creates a new identity; a player may not recover their old seat automatically.
-- The host must remain available to start subsequent rounds. A disconnected player's seat is retained during an active round.
-- This is a prototype: add rate limiting, automated tests, stronger abuse controls and a privacy notice before production use. Supabase quotas and free-tier terms can change.
+This ZIP updates the frontend code, but it does not prove the live deployment works. Browser-based authenticated tests, realtime delivery tests, and same-IP tests have not been performed here. The Supabase version 5 backend was changed separately through the Supabase Dashboard agent. Keep the backend/frontend versions aligned.
