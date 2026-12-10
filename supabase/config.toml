@@ -1,0 +1,4 @@
+project_id = "raja-kallan"
+
+[functions.game-api]
+verify_jwt = false

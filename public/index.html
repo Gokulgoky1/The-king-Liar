@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10131f" />
+  <meta name="description" content="Raja Kallan — a four-player detective and bluffing party game." />
+  <title>Raja Kallan — The Detective Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Raja Kallan home"><span class="brand-mark">♛</span><span>RAJA <i>KALLAN</i></span></a>
+    <div class="topbar-right"><span class="online-dot"></span><span id="connection-label">Connecting</span></div>
+  </header>
+
+  <main class="shell">
+    <section id="home-screen" class="screen active">
+      <div class="hero">
+        <div class="eyebrow"><span></span> THE CLASSIC INDIAN BLUFFING GAME</div>
+        <h1>Trust no one.<br><em>Catch the Kallan.</em></h1>
+        <p class="hero-copy">Four players. Four secret identities. One investigation. Can the Police find the thief before time runs out?</p>
+        <div class="role-preview">
+          <div class="role-tile king"><span>♛</span><b>RAJA</b><small>THE KING</small></div>
+          <div class="role-tile minister"><span>♙</span><b>MANTRI</b><small>THE MINISTER</small></div>
+          <div class="role-tile police"><span>♜</span><b>POLICE</b><small>THE DETECTIVE</small></div>
+          <div class="role-tile thief"><span>♟</span><b>KALLAN</b><small>THE THIEF</small></div>
+        </div>
+      </div>
+      <div class="home-grid">
+        <form id="create-form" class="panel action-panel">
+          <div class="panel-icon gold">＋</div><h2>Create a room</h2><p>Become the host and invite three friends.</p>
+          <label for="host-name">Your player name</label><input id="host-name" maxlength="18" placeholder="Enter your name" autocomplete="nickname" required />
+          <button class="btn btn-primary" type="submit">Create game room <span>→</span></button>
+        </form>
+        <form id="join-form" class="panel action-panel">
+          <div class="panel-icon blue">⌁</div><h2>Join a room</h2><p>Enter the room code shared by your friend.</p>
+          <label for="join-name">Your player name</label><input id="join-name" maxlength="18" placeholder="Enter your name" autocomplete="nickname" required />
+          <label for="room-code">Room code</label><input id="room-code" maxlength="6" class="code-input" placeholder="ABC123" autocomplete="off" required />
+          <button class="btn btn-secondary" type="submit">Join game <span>→</span></button>
+        </form>
+      </div>
+      <div class="how-strip"><span>01 <b>CREATE OR JOIN</b></span><span>02 <b>GET YOUR SECRET ROLE</b></span><span>03 <b>INVESTIGATE FOR 4 MINUTES</b></span><span>04 <b>MAKE THE ACCUSATION</b></span></div>
+    </section>
+
+    <section id="lobby-screen" class="screen">
+      <button class="back-link" id="leave-lobby">← Leave room</button>
+      <div class="section-heading"><div class="eyebrow">THE GAME ROOM</div><h1>Gather your <em>players.</em></h1><p>Four players are needed to begin the investigation.</p></div>
+      <div class="lobby-layout">
+        <div class="panel room-panel">
+          <span class="muted-label">SHARE THIS ROOM CODE</span>
+          <div class="room-code-line"><strong id="display-room-code">------</strong><button id="copy-code" class="icon-button" title="Copy room code">▣</button></div>
+          <p class="muted small">Your friends can join from their own phones.</p>
+          <div class="player-count"><span>PLAYERS IN ROOM</span><strong id="player-count">0 / 4</strong></div>
+          <div class="player-slots" id="player-slots"></div>
+          <div id="host-note" class="host-note">You are the host. Start when all four players have joined.</div>
+          <button id="start-game" class="btn btn-primary" disabled>Start the game <span>→</span></button>
+          <p class="tiny muted center">The host can start when all four slots are filled.</p>
+        </div>
+        <aside class="panel rules-panel"><div class="panel-icon gold">✦</div><h3>How this round works</h3><ul><li>Everyone receives a secret role and a private clue.</li><li>Discuss the incident openly for four minutes.</li><li>Police gets three suggested interrogation questions.</li><li>Police selects one player as the Kallan.</li><li>All roles are revealed and points are awarded.</li></ul><div class="rule-note">Tip: You can discuss in person or use a separate voice call. This version does not include built-in voice chat.</div></aside>
+      </div>
+    </section>
+
+    <section id="role-screen" class="screen">
+      <div class="eyebrow">YOUR SECRET IDENTITY</div><h1 class="center-title">Your role is <em>waiting.</em></h1>
+      <p class="center-sub">Make sure nobody else can see your screen.</p>
+      <div class="secret-card panel" id="secret-card">
+        <div class="secret-seal">✦</div><span class="muted-label">TAP TO REVEAL YOUR ROLE</span>
+        <button id="reveal-role" class="btn btn-primary reveal-button">Reveal my card <span>↗</span></button>
+        <div id="role-content" class="role-content hidden"></div>
+        <button id="hide-role" class="text-button hidden">Hide my role</button>
+      </div>
+      <p class="center-sub small">Your role is private. Do not show your card to other players.</p>
+      <button id="continue-to-game" class="btn btn-secondary hidden continue-button">I'm ready <span>→</span></button>
+    </section>
+
+    <section id="discussion-screen" class="screen">
+      <div class="game-header"><div><div class="eyebrow">THE INVESTIGATION</div><h1>Find the <em>truth.</em></h1></div><div class="round-pill">ROUND <b id="round-number">1</b></div></div>
+      <div class="timer-panel panel"><div><span class="muted-label">TIME LEFT TO INVESTIGATE</span><div class="timer" id="timer">04:00</div><span id="timer-status" class="timer-caption">Discuss. Question. Defend.</span></div><div class="timer-ring" id="timer-ring"><span>4<br><small>MIN</small></span></div></div>
+      <div class="investigation-grid">
+        <div class="panel incident-panel"><span class="muted-label">CASE FILE</span><h2 id="scenario-title">The Missing Necklace</h2><p id="scenario-description"></p><div class="clue-box"><span class="muted-label">YOUR PRIVATE CLUE</span><p id="my-clue">Your clue appears here.</p></div></div>
+        <div class="panel players-panel"><div class="panel-title-row"><h3>Players</h3><span class="live-tag"><i></i> LIVE ROOM</span></div><div id="discussion-players" class="discussion-players"></div></div>
+      </div>
+      <div class="panel questions-panel"><div class="panel-title-row"><div><span class="muted-label">POLICE TOOLKIT</span><h3>Interrogation prompts</h3></div><span class="question-count" id="question-count">3 prompts</span></div><p class="muted small">Police can use these questions aloud. Everyone can hear the answers.</p><div id="question-list" class="question-list"></div></div>
+      <div class="panel accusation-panel" id="accusation-panel"><div><span class="muted-label">FINAL DECISION</span><h3>Who is the Kallan?</h3><p class="muted small" id="accusation-help">Only the Police can submit the final accusation after the timer ends.</p></div><div id="accusation-controls"></div></div>
+    </section>
+
+    <section id="result-screen" class="screen">
+      <div class="eyebrow center">CASE CLOSED</div><h1 class="center-title">The truth is <em>revealed.</em></h1>
+      <div class="result-banner panel" id="result-banner"></div>
+      <div class="panel results-panel"><div class="panel-title-row"><h2>Role reveal</h2><span class="muted-label">THIS ROUND</span></div><div id="role-results"></div></div>
+      <div class="panel results-panel"><div class="panel-title-row"><h2>Leaderboard</h2><span class="muted-label">TOTAL POINTS</span></div><div id="leaderboard"></div></div>
+      <button id="next-round" class="btn btn-primary next-button">Play another round <span>→</span></button>
+      <button id="back-home" class="text-button">Return to home</button>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+  <footer><span>♛ RAJA KALLAN</span><span>THE CLASSIC GAME. A NEW INVESTIGATION.</span></footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
